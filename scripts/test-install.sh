@@ -25,10 +25,6 @@ case "$image" in
   almalinux:*) [[ "${VERSION_ID%%.*}" == "${image#*:}" ]] ;;
   *) [[ "$VERSION_ID" == "${image#*:}" ]] ;;
 esac
-for _ in {1..60}; do
-  if systemctl is-active --quiet multi-user.target; then break; fi
-  sleep 1
-done
 systemctl is-active multi-user.target
 
 # Use the checked-out asset even when the branch has not reached main.
