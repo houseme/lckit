@@ -277,6 +277,7 @@ sysctl_enable_bbr() {
   current="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)"
   [[ "${current}" == "bbr" ]] && { info "BBR already active"; return 0; }
   local f=/etc/sysctl.d/99-lckit-bbr.conf
+  mkdir -p /etc/sysctl.d
   cat > "${f}" <<'EOF'
 net.core.default_qdisc = fq
 net.ipv4.tcp_congestion_control = bbr
