@@ -98,7 +98,7 @@ jobs:
           sudo podman run -d --name lckit-test --systemd=always --cgroupns=private \
             "${caps[@]}" --security-opt=apparmor=unconfined \
             --log-driver=k8s-file --env SYSTEMD_LOG_TARGET=console \
-            localhost/lckit-test /usr/lib/systemd/systemd
+            localhost/lckit-test /lib/systemd/systemd
           trap 'sudo podman logs --tail 80 lckit-test || true; sudo podman rm -f lckit-test' EXIT
           for _ in {1..60}; do
             [[ "$(sudo podman inspect -f '{{.State.Running}}' lckit-test)" == true ]] || exit 1
