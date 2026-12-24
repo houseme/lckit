@@ -7,7 +7,7 @@
 ## 子命令
 
 ```bash
-sudo lckit db install mariadb [--series 11.4] [--password SECRET]
+sudo lckit db install mariadb [--series 13.1] [--password SECRET]
 sudo lckit db install postgresql [--password SECRET]
 lckit db status
 lckit db help
@@ -25,7 +25,7 @@ lckit db help
 
 ```bash
 sudo lckit db install mariadb
-sudo lckit db install mariadb --series 11.8 --password 'Your.Strong.Pass'
+sudo lckit db install mariadb --series 12.3
 sudo lckit db install postgresql
 
 # 读取密码
@@ -36,6 +36,20 @@ sudo cat /var/lib/lckit/secrets/postgresql_postgres
 mariadb -uroot -p"$(sudo cat /var/lib/lckit/secrets/mariadb_root)"
 sudo -u postgres psql
 ```
+
+## 更新已有 PostgreSQL 18 集群
+
+先备份集群，再用带大版本号的软件包更新至 18 系列的最新补丁。安装命令会生成凭据，在 EL 上还会初始化集群。
+软件包更新可能重启数据库，请安排维护时间。
+
+```bash
+# 已启用 PGDG 的 Debian / Ubuntu
+sudo apt-get update
+sudo apt-get install --only-upgrade postgresql-18 postgresql-client-18
+sudo -u postgres psql -c 'SHOW server_version;'
+```
+
+使用 PGDG 的 EL 系统可执行 `sudo dnf upgrade 'postgresql18*'`。若服务端包有更新，请在维护窗口重启 `postgresql-18`。
 
 ## 状态
 

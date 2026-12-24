@@ -17,8 +17,8 @@ sudo lckit setup
 1. **Mirror**: official / tuna / aliyun / ustc  
 2. **Components**:
    - Caddy (default Y)
-   - MariaDB (default n)
-   - PHP-FPM (default n)
+   - MariaDB (default n, series 13.1 or 12.3 LTS)
+   - PHP-FPM (default n, series 8.6)
    - PostgreSQL 18 (default n)
 3. Version/password questions when a database is selected
 
@@ -36,7 +36,7 @@ Select at least one component.
 ```bash
 sudo lckit db install mariadb
 sudo lckit db install postgresql
-sudo lckit php install --version 8.4
+sudo lckit php install --version 8.6
 ```
 
 See [db.md](db.md) and [php.md](php.md).

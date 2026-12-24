@@ -134,12 +134,6 @@ site_write_proxy() {
     echo "	reverse_proxy ${upstream} {"
     echo "		header_up Host {host}"
     echo "		header_up X-Real-IP {remote_host}"
-    echo "		header_up X-Forwarded-For {remote_host}"
-    echo "		header_up X-Forwarded-Proto {scheme}"
-    echo "		header_up X-Forwarded-Host {host}"
-    echo "		transport http {"
-    echo "			versions h1 h2"
-    echo "		}"
     echo "	}"
     _site_headers_block
     _site_log_block "${domain}"

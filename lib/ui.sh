@@ -37,24 +37,27 @@ EOF
 
 _ask_mariadb_series() {
   local c
-  echo "MariaDB series: 1) 10.11  2) 11.4  3) 11.8" >&2
-  read -r -p "Select [2]: " c || true
-  case "${c:-2}" in
+  echo "MariaDB series: 1) 10.11  2) 11.4  3) 11.8  4) 12.3 (LTS)  5) ${DEFAULT_MARIADB_SERIES} (rolling)" >&2
+  read -r -p "Select [5]: " c || true
+  case "${c:-5}" in
     1) echo "10.11" ;;
+    2) echo "11.4" ;;
     3) echo "11.8" ;;
-    *) echo "11.4" ;;
+    4) echo "12.3" ;;
+    *) echo "${DEFAULT_MARIADB_SERIES}" ;;
   esac
 }
 
 _ask_php_ver() {
   local c
-  echo "PHP version: 1) 8.2  2) 8.3  3) 8.4  4) 8.5" >&2
-  read -r -p "Select [3]: " c || true
-  case "${c:-3}" in
+  echo "PHP version: 1) 8.2  2) 8.3  3) 8.4  4) 8.5  5) ${DEFAULT_PHP_VERSION}" >&2
+  read -r -p "Select [5]: " c || true
+  case "${c:-5}" in
     1) echo "8.2" ;;
     2) echo "8.3" ;;
+    3) echo "8.4" ;;
     4) echo "8.5" ;;
-    *) echo "8.4" ;;
+    *) echo "${DEFAULT_PHP_VERSION}" ;;
   esac
 }
 
@@ -145,7 +148,7 @@ cmd_doctor() {
   echo
   echo "services:"
   local s st
-  for s in caddy mariadb postgresql "postgresql-${PG_MAJOR}" php-fpm php8.2-fpm php8.3-fpm php8.4-fpm php8.5-fpm; do
+  for s in caddy mariadb postgresql "postgresql-${PG_MAJOR}" php-fpm php8.2-fpm php8.3-fpm php8.4-fpm php8.5-fpm "php${DEFAULT_PHP_VERSION}-fpm"; do
     if systemctl list-unit-files "${s}.service" >/dev/null 2>&1; then
       st="$(systemctl is-active "${s}.service" 2>/dev/null || echo inactive)"
       printf '  %-18s %s\n' "${s}" "${st}"

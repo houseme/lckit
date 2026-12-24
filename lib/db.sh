@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Repository: https://github.com/houseme/lckit
 
+DEFAULT_MARIADB_SERIES="13.1"
+
 # Persist last install metadata
 db_mark_installed() {
   local engine="$1" detail="$2"
@@ -95,7 +97,7 @@ EOF
 }
 
 db_install_mariadb() {
-  local series="${1:-11.4}"
+  local series="${1:-${DEFAULT_MARIADB_SERIES}}"
   local password="${2:-}"
 
   if [[ -z "${password}" ]]; then
@@ -114,7 +116,7 @@ db_install_mariadb() {
     try "update-crypto-policies --set LEGACY"
   fi
   if ! "${setup}" --mariadb-server-version="mariadb-${series}" >>"${LCKIT_LOG}" 2>&1; then
-    warnl "MariaDB repo setup returned non-zero; continuing if packages exist"
+    die "MariaDB ${series} repository setup failed. Check ${LCKIT_LOG} or choose an available --series."
   fi
   rm -f "${setup}"
 
@@ -233,7 +235,7 @@ cmd_db() {
   case "${sub}" in
     install)
       need_root
-      local engine="" series="11.4" password=""
+      local engine="" series="${DEFAULT_MARIADB_SERIES}" password=""
       while [[ $# -gt 0 ]]; do
         case "$1" in
           mariadb)
@@ -244,7 +246,7 @@ cmd_db() {
             engine="postgresql"
             shift
             ;;
-          --series) series="${2:-11.4}"; shift 2 ;;
+          --series) series="${2:-${DEFAULT_MARIADB_SERIES}}"; shift 2 ;;
           --password) password="${2:-}"; shift 2 ;;
           *) die "unknown db install option: $1" ;;
         esac
@@ -257,7 +259,7 @@ cmd_db() {
           db_install_postgresql "${password}"
           ;;
         *)
-          die "usage: lckit db install mariadb|postgresql [--series 11.4] [--password SECRET]"
+          die "usage: lckit db install mariadb|postgresql [--series ${DEFAULT_MARIADB_SERIES}] [--password SECRET]"
           ;;
       esac
       ;;
@@ -269,10 +271,10 @@ cmd_db() {
       fi
       ;;
     ""|help|-h|--help)
-      cat <<'EOF'
+      cat <<EOF
 Usage: lckit db <install|status>
 
-  lckit db install mariadb [--series 11.4] [--password SECRET]
+  lckit db install mariadb [--series ${DEFAULT_MARIADB_SERIES}] [--password SECRET]
   lckit db install postgresql [--password SECRET]
   lckit db status
 

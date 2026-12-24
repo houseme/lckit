@@ -10,6 +10,10 @@ English: [README.md](README.md) · 文档：[docs/zh/README.md](docs/zh/README.m
 
 ## 功能
 
+新安装默认使用 Caddy 稳定通道、MariaDB 13.1（滚动稳定版）、PHP-FPM 8.6 和 PostgreSQL 18。
+各系列的补丁版本由软件源提供。需要 MariaDB 长期支持版时指定 `--series 12.3`。
+已有 PostgreSQL 集群请参考[同大版本更新步骤](docs/zh/db.md)。
+
 | 能力 | 命令 |
 |------|------|
 | 交互安装栈 | `lckit setup` |
@@ -53,7 +57,7 @@ sudo ./lckit setup
 ```bash
 sudo lckit db install mariadb
 sudo lckit db install postgresql
-sudo lckit php install --version 8.4
+sudo lckit php install --version 8.6
 sudo lckit php ext install common redis imagick
 
 lckit db status
