@@ -17,8 +17,8 @@ sudo lckit setup
 1. **镜像源**：official / tuna / aliyun / ustc  
 2. **组件**：
    - Caddy（默认 Y）
-   - MariaDB（默认 n）
-   - PHP-FPM（默认 n）
+   - MariaDB（默认 n，选用时默认 13.1，可选 12.3 LTS）
+   - PHP-FPM（默认 n，选用时默认 8.6）
    - PostgreSQL 18（默认 n）
 3. 若选中数据库，会询问版本与密码（可回车生成/使用默认流程）
 
@@ -36,7 +36,7 @@ sudo lckit setup
 ```bash
 sudo lckit db install mariadb
 sudo lckit db install postgresql
-sudo lckit php install --version 8.4
+sudo lckit php install --version 8.6
 ```
 
 详见 [db.md](db.md)、[php.md](php.md)。

@@ -61,10 +61,10 @@ You can skip DB/PHP during first `setup`:
 
 ```bash
 sudo lckit db install mariadb
-sudo lckit db install mariadb --series 11.8 --password 'Your.Strong.Pass'
+sudo lckit db install mariadb --series 12.3
 sudo lckit db install postgresql
 
-sudo lckit php install --version 8.4
+sudo lckit php install --version 8.6
 sudo lckit php ext install common redis imagick memcached swoole
 
 lckit db status
@@ -97,7 +97,7 @@ Default root if `-r` is omitted: `/data/web/<domain>`.
 ### PHP site
 
 ```bash
-sudo lckit php install --version 8.4
+sudo lckit php install --version 8.6
 sudo lckit site add -d blog.example.com -t php
 ```
 
@@ -210,7 +210,7 @@ lckit php status
 lckit db status
 
 systemctl status caddy
-systemctl status php8.4-fpm
+systemctl status php8.6-fpm
 journalctl -u caddy -n 50 --no-pager
 caddy validate --config /etc/caddy/Caddyfile
 ss -tlnp

@@ -10,6 +10,11 @@ Chinese: [README_CN.md](README_CN.md) · Docs: [docs/README.md](docs/README.md) 
 
 ## Features
 
+New installs use the Caddy stable channel, MariaDB 13.1 (rolling), PHP-FPM 8.6
+and PostgreSQL 18. Package repositories supply the latest available patch
+within each series. Use `--series 12.3` for MariaDB LTS. For an existing
+PostgreSQL cluster, follow the [same-major update steps](docs/en/db.md).
+
 | Capability | Command |
 |------------|---------|
 | Interactive stack setup | `lckit setup` |
@@ -55,7 +60,7 @@ You can skip DB/PHP during first setup:
 ```bash
 sudo lckit db install mariadb
 sudo lckit db install postgresql
-sudo lckit php install --version 8.4
+sudo lckit php install --version 8.6
 sudo lckit php ext install common redis imagick
 
 lckit db status

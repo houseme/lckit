@@ -739,6 +739,8 @@ web_install_and_configure() {
 
 # ===== lib/db.sh =====
 
+DEFAULT_MARIADB_SERIES="13.1"
+
 # Persist last install metadata
 db_mark_installed() {
   local engine="$1" detail="$2"
@@ -832,7 +834,7 @@ EOF
 }
 
 db_install_mariadb() {
-  local series="${1:-11.4}"
+  local series="${1:-${DEFAULT_MARIADB_SERIES}}"
   local password="${2:-}"
 
   if [[ -z "${password}" ]]; then
@@ -851,7 +853,7 @@ db_install_mariadb() {
     try "update-crypto-policies --set LEGACY"
   fi
   if ! "${setup}" --mariadb-server-version="mariadb-${series}" >>"${LCKIT_LOG}" 2>&1; then
-    warnl "MariaDB repo setup returned non-zero; continuing if packages exist"
+    die "MariaDB ${series} repository setup failed. Check ${LCKIT_LOG} or choose an available --series."
   fi
   rm -f "${setup}"
 
@@ -970,7 +972,7 @@ cmd_db() {
   case "${sub}" in
     install)
       need_root
-      local engine="" series="11.4" password=""
+      local engine="" series="${DEFAULT_MARIADB_SERIES}" password=""
       while [[ $# -gt 0 ]]; do
         case "$1" in
           mariadb)
@@ -981,7 +983,7 @@ cmd_db() {
             engine="postgresql"
             shift
             ;;
-          --series) series="${2:-11.4}"; shift 2 ;;
+          --series) series="${2:-${DEFAULT_MARIADB_SERIES}}"; shift 2 ;;
           --password) password="${2:-}"; shift 2 ;;
           *) die "unknown db install option: $1" ;;
         esac
@@ -994,7 +996,7 @@ cmd_db() {
           db_install_postgresql "${password}"
           ;;
         *)
-          die "usage: lckit db install mariadb|postgresql [--series 11.4] [--password SECRET]"
+          die "usage: lckit db install mariadb|postgresql [--series ${DEFAULT_MARIADB_SERIES}] [--password SECRET]"
           ;;
       esac
       ;;
@@ -1006,10 +1008,10 @@ cmd_db() {
       fi
       ;;
     ""|help|-h|--help)
-      cat <<'EOF'
+      cat <<EOF
 Usage: lckit db <install|status>
 
-  lckit db install mariadb [--series 11.4] [--password SECRET]
+  lckit db install mariadb [--series ${DEFAULT_MARIADB_SERIES}] [--password SECRET]
   lckit db install postgresql [--password SECRET]
   lckit db status
 
@@ -1028,6 +1030,8 @@ EOF
 }
 
 # ===== lib/php.sh =====
+
+DEFAULT_PHP_VERSION="8.6"
 
 # Globals filled by php_install; also persisted for later site add
 PHP_FPM_UNIT=""
@@ -1076,7 +1080,8 @@ php_detect_socket() {
 }
 
 php_install() {
-  local ver="${1:-8.4}"
+  local ver="${1:-${DEFAULT_PHP_VERSION}}" opcache
+  opcache="$(php_ext_packages opcache "${ver}")"
   PHP_FPM_UNIT=""
   PHP_SOCKET=""
 
@@ -1088,7 +1093,7 @@ php_install() {
     esac
     run "dnf module reset -y php"
     run "dnf module install -y php:remi-${ver}"
-    pkg_install php-fpm php-cli php-opcache php-mysqlnd php-pgsql php-gd php-mbstring php-xml php-intl
+    pkg_install php-fpm php-cli ${opcache:+"${opcache}"} php-mysqlnd php-pgsql php-gd php-mbstring php-xml php-intl
     PHP_FPM_UNIT="php-fpm"
     PHP_SOCKET="unix//run/php-fpm/www.sock"
     php_tune_rhel
@@ -1105,7 +1110,7 @@ php_install() {
     fi
     run "apt-get update"
     pkg_install \
-      "php${ver}-common" "php${ver}-cli" "php${ver}-fpm" "php${ver}-opcache" \
+      "php${ver}-common" "php${ver}-cli" "php${ver}-fpm" ${opcache:+"${opcache}"} \
       "php${ver}-mysql" "php${ver}-pgsql" "php${ver}-gd" "php${ver}-mbstring" \
       "php${ver}-xml" "php${ver}-curl" "php${ver}-intl" "php${ver}-zip" "php${ver}-sqlite3"
     PHP_FPM_UNIT="php${ver}-fpm"
@@ -1161,7 +1166,7 @@ _php_ini_hardening() {
 }
 
 _php_opcache_tune() {
-  local ini_dir="$1"  # e.g. /etc/php/8.4/fpm/conf.d or /etc/php.d
+  local ini_dir="$1"
   local f
   f="$(ls "${ini_dir}"/*opcache*.ini 2>/dev/null | head -n1 || true)"
   [[ -n "${f}" && -f "${f}" ]] || return 0
@@ -1361,6 +1366,10 @@ EOF
 php_ext_packages() {
   local ext="$1"
   local ver="${2:-}"
+  # PHP 8.5 and later always include OPcache in the binary.
+  if [[ "${ext}" == opcache ]] && version_ge "${ver}" 8.5; then
+    return 0
+  fi
   if os_is_rhel; then
     case "${ext}" in
       opcache) echo "php-opcache" ;;
@@ -1496,7 +1505,7 @@ php_ext_restart() {
 php_ext_install_ioncube() {
   local ver="${1:-}"
   php_load_state
-  ver="${ver:-${PHP_VERSION:-8.4}}"
+  ver="${ver:-${PHP_VERSION:-${DEFAULT_PHP_VERSION}}}"
   local arch
   arch="$(uname -m)"
   case "${arch}" in
@@ -1547,7 +1556,7 @@ php_ext_install_ioncube() {
 php_ext_install_sourceguardian() {
   local ver="${1:-}"
   php_load_state
-  ver="${ver:-${PHP_VERSION:-8.4}}"
+  ver="${ver:-${PHP_VERSION:-${DEFAULT_PHP_VERSION}}}"
   local arch
   arch="$(uname -m)"
   case "${arch}" in
@@ -1592,13 +1601,13 @@ php_ext_install_many() {
   local ver="${1:-}"
   shift || true
   php_load_state
-  ver="${ver:-${PHP_VERSION:-8.4}}"
+  ver="${ver:-${PHP_VERSION:-}}"
   if [[ -z "${ver}" || "${ver}" == "unknown" ]]; then
     # try detect
     if have php; then
-      ver="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || echo 8.4)"
+      ver="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || echo "${DEFAULT_PHP_VERSION}")"
     else
-      ver=8.4
+      ver="${DEFAULT_PHP_VERSION}"
     fi
   fi
 
@@ -1714,11 +1723,11 @@ cmd_php() {
   case "${sub}" in
     install)
       need_root
-      local ver="8.4"
+      local ver="${DEFAULT_PHP_VERSION}"
       while [[ $# -gt 0 ]]; do
         case "$1" in
-          --version|-v) ver="${2:-8.4}"; shift 2 ;;
-          8.2|8.3|8.4|8.5|7.4|8.0|8.1) ver="$1"; shift ;;
+          --version|-v) ver="${2:-${DEFAULT_PHP_VERSION}}"; shift 2 ;;
+          7.4|8.0|8.1|8.2|8.3|8.4|8.5|8.6) ver="$1"; shift ;;
           *) die "unknown php install option: $1" ;;
         esac
       done
@@ -1737,11 +1746,11 @@ cmd_php() {
       fi
       ;;
     ""|help|-h|--help)
-      cat <<'EOF'
+      cat <<EOF
 Usage: lckit php <install|ext|status>
 
-  lckit php install [--version 8.4]
-  lckit php install 8.3
+  lckit php install [--version ${DEFAULT_PHP_VERSION}]
+  lckit php install ${DEFAULT_PHP_VERSION}
   lckit php status
   lckit php ext install redis imagick memcached swoole
   lckit php ext install common
@@ -1895,12 +1904,6 @@ site_write_proxy() {
     echo "	reverse_proxy ${upstream} {"
     echo "		header_up Host {host}"
     echo "		header_up X-Real-IP {remote_host}"
-    echo "		header_up X-Forwarded-For {remote_host}"
-    echo "		header_up X-Forwarded-Proto {scheme}"
-    echo "		header_up X-Forwarded-Host {host}"
-    echo "		transport http {"
-    echo "			versions h1 h2"
-    echo "		}"
     echo "	}"
     _site_headers_block
     _site_log_block "${domain}"
@@ -2231,24 +2234,27 @@ EOF
 
 _ask_mariadb_series() {
   local c
-  echo "MariaDB series: 1) 10.11  2) 11.4  3) 11.8" >&2
-  read -r -p "Select [2]: " c || true
-  case "${c:-2}" in
+  echo "MariaDB series: 1) 10.11  2) 11.4  3) 11.8  4) 12.3 (LTS)  5) ${DEFAULT_MARIADB_SERIES} (rolling)" >&2
+  read -r -p "Select [5]: " c || true
+  case "${c:-5}" in
     1) echo "10.11" ;;
+    2) echo "11.4" ;;
     3) echo "11.8" ;;
-    *) echo "11.4" ;;
+    4) echo "12.3" ;;
+    *) echo "${DEFAULT_MARIADB_SERIES}" ;;
   esac
 }
 
 _ask_php_ver() {
   local c
-  echo "PHP version: 1) 8.2  2) 8.3  3) 8.4  4) 8.5" >&2
-  read -r -p "Select [3]: " c || true
-  case "${c:-3}" in
+  echo "PHP version: 1) 8.2  2) 8.3  3) 8.4  4) 8.5  5) ${DEFAULT_PHP_VERSION}" >&2
+  read -r -p "Select [5]: " c || true
+  case "${c:-5}" in
     1) echo "8.2" ;;
     2) echo "8.3" ;;
+    3) echo "8.4" ;;
     4) echo "8.5" ;;
-    *) echo "8.4" ;;
+    *) echo "${DEFAULT_PHP_VERSION}" ;;
   esac
 }
 
@@ -2339,7 +2345,7 @@ cmd_doctor() {
   echo
   echo "services:"
   local s st
-  for s in caddy mariadb postgresql "postgresql-${PG_MAJOR}" php-fpm php8.2-fpm php8.3-fpm php8.4-fpm php8.5-fpm; do
+  for s in caddy mariadb postgresql "postgresql-${PG_MAJOR}" php-fpm php8.2-fpm php8.3-fpm php8.4-fpm php8.5-fpm "php${DEFAULT_PHP_VERSION}-fpm"; do
     if systemctl list-unit-files "${s}.service" >/dev/null 2>&1; then
       st="$(systemctl is-active "${s}.service" 2>/dev/null || echo inactive)"
       printf '  %-18s %s\n' "${s}" "${st}"
@@ -2370,7 +2376,7 @@ cmd_doctor() {
 
 # ===== CLI entry =====
 usage() {
-  cat <<'EOF'
+  cat <<EOF
 LCKit — Linux + Caddy Kit
 
 Usage:
@@ -2392,12 +2398,12 @@ App commands:
   lckit app list | rm <name> | start|stop|restart|status <name>
 
 Database (can be installed AFTER setup):
-  lckit db install mariadb [--series 11.4] [--password SECRET]
+  lckit db install mariadb [--series ${DEFAULT_MARIADB_SERIES}] [--password SECRET]
   lckit db install postgresql [--password SECRET]
   lckit db status
 
 PHP (can be installed AFTER setup):
-  lckit php install [--version 8.4]
+  lckit php install [--version ${DEFAULT_PHP_VERSION}]
   lckit php status
   lckit php ext install redis opcache imagick memcached swoole ...
   lckit php ext install common|full
@@ -2409,7 +2415,7 @@ Mirror commands:
 Examples:
   lckit setup
   lckit db install mariadb
-  lckit php install --version 8.4
+  lckit php install --version ${DEFAULT_PHP_VERSION}
   lckit site add -d api.example.com -t proxy --upstream http://127.0.0.1:8080
 
 One-file install:

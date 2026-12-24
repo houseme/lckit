@@ -5,13 +5,15 @@
 ## Subcommands
 
 ```bash
-sudo lckit php install [--version 8.4]
-sudo lckit php install 8.3
+sudo lckit php install [--version 8.6]
+sudo lckit php install 8.6
 lckit php status
 lckit php ext ...    # extensions, see php-ext.md
 ```
 
 ## Notes
+
+PHP 8.5 and later include OPcache. LCKit requests a separate OPcache package only for older versions.
 
 - Debian/Ubuntu: sury / ondrej PPA  
 - RHEL: Remi module  
@@ -23,7 +25,7 @@ On Ubuntu the live socket is usually `/run/php/phpX.Y-fpm.sock` (auto-detected).
 ## Examples
 
 ```bash
-sudo lckit php install --version 8.4
+sudo lckit php install --version 8.6
 lckit php status
 
 sudo lckit site add -d blog.example.com -t php -r /data/web/blog.example.com
@@ -42,7 +44,7 @@ See [php-ext.md](php-ext.md).
 
 ```bash
 lckit php status
-systemctl status php8.4-fpm
-php-fpm8.4 -t
+systemctl status php8.6-fpm
+php-fpm8.6 -t
 ls -la /run/php/
 ```

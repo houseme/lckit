@@ -56,7 +56,7 @@ sudo lckit site add -d demo.example.com -t static -r /data/rustfs/demo.example.c
 
 ```bash
 sudo lckit db  install mariadb
-sudo lckit php install --version 8.4
+sudo lckit php install --version 8.6
 sudo lckit php ext install common redis imagick
 sudo lckit site add -d blog.example.com -t php
 ```

@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Repository: https://github.com/houseme/lckit
 
+DEFAULT_PHP_VERSION="8.6"
+
 # Globals filled by php_install; also persisted for later site add
 PHP_FPM_UNIT=""
 PHP_SOCKET=""
@@ -49,7 +51,8 @@ php_detect_socket() {
 }
 
 php_install() {
-  local ver="${1:-8.4}"
+  local ver="${1:-${DEFAULT_PHP_VERSION}}" opcache
+  opcache="$(php_ext_packages opcache "${ver}")"
   PHP_FPM_UNIT=""
   PHP_SOCKET=""
 
@@ -61,7 +64,7 @@ php_install() {
     esac
     run "dnf module reset -y php"
     run "dnf module install -y php:remi-${ver}"
-    pkg_install php-fpm php-cli php-opcache php-mysqlnd php-pgsql php-gd php-mbstring php-xml php-intl
+    pkg_install php-fpm php-cli ${opcache:+"${opcache}"} php-mysqlnd php-pgsql php-gd php-mbstring php-xml php-intl
     PHP_FPM_UNIT="php-fpm"
     PHP_SOCKET="unix//run/php-fpm/www.sock"
     php_tune_rhel
@@ -78,7 +81,7 @@ php_install() {
     fi
     run "apt-get update"
     pkg_install \
-      "php${ver}-common" "php${ver}-cli" "php${ver}-fpm" "php${ver}-opcache" \
+      "php${ver}-common" "php${ver}-cli" "php${ver}-fpm" ${opcache:+"${opcache}"} \
       "php${ver}-mysql" "php${ver}-pgsql" "php${ver}-gd" "php${ver}-mbstring" \
       "php${ver}-xml" "php${ver}-curl" "php${ver}-intl" "php${ver}-zip" "php${ver}-sqlite3"
     PHP_FPM_UNIT="php${ver}-fpm"
@@ -134,7 +137,7 @@ _php_ini_hardening() {
 }
 
 _php_opcache_tune() {
-  local ini_dir="$1"  # e.g. /etc/php/8.4/fpm/conf.d or /etc/php.d
+  local ini_dir="$1"
   local f
   f="$(ls "${ini_dir}"/*opcache*.ini 2>/dev/null | head -n1 || true)"
   [[ -n "${f}" && -f "${f}" ]] || return 0
@@ -334,6 +337,10 @@ EOF
 php_ext_packages() {
   local ext="$1"
   local ver="${2:-}"
+  # PHP 8.5 and later always include OPcache in the binary.
+  if [[ "${ext}" == opcache ]] && version_ge "${ver}" 8.5; then
+    return 0
+  fi
   if os_is_rhel; then
     case "${ext}" in
       opcache) echo "php-opcache" ;;
@@ -469,7 +476,7 @@ php_ext_restart() {
 php_ext_install_ioncube() {
   local ver="${1:-}"
   php_load_state
-  ver="${ver:-${PHP_VERSION:-8.4}}"
+  ver="${ver:-${PHP_VERSION:-${DEFAULT_PHP_VERSION}}}"
   local arch
   arch="$(uname -m)"
   case "${arch}" in
@@ -520,7 +527,7 @@ php_ext_install_ioncube() {
 php_ext_install_sourceguardian() {
   local ver="${1:-}"
   php_load_state
-  ver="${ver:-${PHP_VERSION:-8.4}}"
+  ver="${ver:-${PHP_VERSION:-${DEFAULT_PHP_VERSION}}}"
   local arch
   arch="$(uname -m)"
   case "${arch}" in
@@ -565,13 +572,13 @@ php_ext_install_many() {
   local ver="${1:-}"
   shift || true
   php_load_state
-  ver="${ver:-${PHP_VERSION:-8.4}}"
+  ver="${ver:-${PHP_VERSION:-}}"
   if [[ -z "${ver}" || "${ver}" == "unknown" ]]; then
     # try detect
     if have php; then
-      ver="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || echo 8.4)"
+      ver="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || echo "${DEFAULT_PHP_VERSION}")"
     else
-      ver=8.4
+      ver="${DEFAULT_PHP_VERSION}"
     fi
   fi
 
@@ -687,11 +694,11 @@ cmd_php() {
   case "${sub}" in
     install)
       need_root
-      local ver="8.4"
+      local ver="${DEFAULT_PHP_VERSION}"
       while [[ $# -gt 0 ]]; do
         case "$1" in
-          --version|-v) ver="${2:-8.4}"; shift 2 ;;
-          8.2|8.3|8.4|8.5|7.4|8.0|8.1) ver="$1"; shift ;;
+          --version|-v) ver="${2:-${DEFAULT_PHP_VERSION}}"; shift 2 ;;
+          7.4|8.0|8.1|8.2|8.3|8.4|8.5|8.6) ver="$1"; shift ;;
           *) die "unknown php install option: $1" ;;
         esac
       done
@@ -710,11 +717,11 @@ cmd_php() {
       fi
       ;;
     ""|help|-h|--help)
-      cat <<'EOF'
+      cat <<EOF
 Usage: lckit php <install|ext|status>
 
-  lckit php install [--version 8.4]
-  lckit php install 8.3
+  lckit php install [--version ${DEFAULT_PHP_VERSION}]
+  lckit php install ${DEFAULT_PHP_VERSION}
   lckit php status
   lckit php ext install redis imagick memcached swoole
   lckit php ext install common

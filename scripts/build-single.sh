@@ -44,7 +44,7 @@ HDR
   # Keep usage+main from a small entry template (not sourced modules)
   cat <<'ENTRY'
 usage() {
-  cat <<'EOF'
+  cat <<EOF
 LCKit — Linux + Caddy Kit
 
 Usage:
@@ -66,12 +66,12 @@ App commands:
   lckit app list | rm <name> | start|stop|restart|status <name>
 
 Database (can be installed AFTER setup):
-  lckit db install mariadb [--series 11.4] [--password SECRET]
+  lckit db install mariadb [--series ${DEFAULT_MARIADB_SERIES}] [--password SECRET]
   lckit db install postgresql [--password SECRET]
   lckit db status
 
 PHP (can be installed AFTER setup):
-  lckit php install [--version 8.4]
+  lckit php install [--version ${DEFAULT_PHP_VERSION}]
   lckit php status
   lckit php ext install redis opcache imagick memcached swoole ...
   lckit php ext install common|full
@@ -83,7 +83,7 @@ Mirror commands:
 Examples:
   lckit setup
   lckit db install mariadb
-  lckit php install --version 8.4
+  lckit php install --version ${DEFAULT_PHP_VERSION}
   lckit site add -d api.example.com -t proxy --upstream http://127.0.0.1:8080
 
 One-file install:

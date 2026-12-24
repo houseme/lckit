@@ -5,13 +5,15 @@
 ## 子命令
 
 ```bash
-sudo lckit php install [--version 8.4]
-sudo lckit php install 8.3
+sudo lckit php install [--version 8.6]
+sudo lckit php install 8.6
 lckit php status
 lckit php ext ...    # 扩展，见 php-ext.md
 ```
 
 ## 说明
+
+PHP 8.5 起内置 OPcache，LCKit 仅为旧版本安装独立的 OPcache 软件包。
 
 - Debian/Ubuntu：sury / ondrej PPA  
 - RHEL：Remi module  
@@ -23,7 +25,7 @@ Ubuntu 实际 socket 通常为 `/run/php/phpX.Y-fpm.sock`（自动探测）。
 ## 示例
 
 ```bash
-sudo lckit php install --version 8.4
+sudo lckit php install --version 8.6
 lckit php status
 
 sudo lckit site add -d blog.example.com -t php -r /data/web/blog.example.com
@@ -42,7 +44,7 @@ sudo lckit php ext install redis imagick memcached swoole
 
 ```bash
 lckit php status
-systemctl status php8.4-fpm
-php-fpm8.4 -t
+systemctl status php8.6-fpm
+php-fpm8.6 -t
 ls -la /run/php/
 ```
