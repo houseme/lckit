@@ -9,6 +9,7 @@ set -euo pipefail
 cd /opt/lckit
 diagnose() {
   systemctl --failed --no-pager || true
+  journalctl -u caddy --no-pager -n 20 -o cat || true
   if [[ -f /var/log/lckit.log ]]; then
     grep -Ei '^(E:|Err:|Error:|Failed|No match|Problem:|curl:|gpg:|.*\[ERROR\])' /var/log/lckit.log | tail -25 || true
   fi

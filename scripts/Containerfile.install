@@ -4,6 +4,9 @@ FROM ${IMAGE}
 # Supply a bootable base. The installer must provision Caddy and the database.
 RUN if command -v apt-get >/dev/null; then \
       export DEBIAN_FRONTEND=noninteractive; \
+      if grep -q '^VERSION_ID="11"$' /etc/os-release; then \
+        sed -i 's|deb.debian.org/debian-security|archive.debian.org/debian-security|g' /etc/apt/sources.list; \
+      fi; \
       echo 'Acquire::Retries "3";' >/etc/apt/apt.conf.d/80-retries; \
       apt-get update && apt-get install -y --no-install-recommends \
         systemd systemd-sysv dbus procps util-linux diffutils ca-certificates && \

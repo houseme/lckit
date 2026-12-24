@@ -89,11 +89,17 @@ jobs:
             -f scripts/Containerfile.install -t localhost/lckit-test .
           # systemd needs mount namespaces for its services. Do not bind any
           # host paths, credentials or container sockets into the guest.
+          # Older systemd cannot drop a missing ambient capability from the
+          # Caddy unit. Grant it only inside these private network namespaces.
+          caps=(--cap-add=SYS_ADMIN)
+          case "$IMAGE" in
+            almalinux:8|debian:11) caps+=(--cap-add=NET_ADMIN) ;;
+          esac
           sudo podman run -d --name lckit-test --systemd=always --cgroupns=private \
-            --cap-add=SYS_ADMIN --security-opt=apparmor=unconfined \
+            "${caps[@]}" --security-opt=apparmor=unconfined \
             --log-driver=k8s-file --env SYSTEMD_LOG_TARGET=console \
             localhost/lckit-test /usr/lib/systemd/systemd
-          trap 'sudo podman logs --tail 80 lckit-test; sudo podman rm -f lckit-test' EXIT
+          trap 'sudo podman logs --tail 80 lckit-test || true; sudo podman rm -f lckit-test' EXIT
           for _ in {1..60}; do
             [[ "$(sudo podman inspect -f '{{.State.Running}}' lckit-test)" == true ]] || exit 1
             if sudo podman exec lckit-test systemctl is-active --quiet multi-user.target; then break; fi
