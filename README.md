@@ -30,11 +30,23 @@ After installing Caddy, a default static welcome site is created at `/data/web/d
 
 ## Supported systems
 
-- Enterprise Linux 8 / 9 / 10
-- Debian 11 / 12 / 13
-- Ubuntu 22.04 / 24.04
+[`lckit setup`](lib/os.sh) checks the distribution and version in `/etc/os-release`.
+Run it as root on a host with Bash, systemd and network access to the package repositories.
 
-Requires root and internet access.
+| Linux distribution | Versions accepted by setup | Package manager |
+| --- | --- | --- |
+| Enterprise Linux (RHEL, AlmaLinux, Rocky Linux, Oracle Linux, CentOS Stream) | 8, 9, 10 | DNF |
+| Debian | 11, 12, 13 | APT |
+| Ubuntu LTS | 22.04, 24.04 | APT |
+
+Package availability depends on the distribution, CPU architecture and selected
+[mirror](docs/en/mirror.md). Check the upstream repository for each optional component.
+
+**PostgreSQL** defaults to 18. For a fresh installation, set `PG_MAJOR=19` if
+the PostgreSQL repository provides version 19 for your platform. PostgreSQL 19
+was verified on Debian 13 (amd64). To migrate an existing cluster, follow the
+[PostgreSQL major upgrade guide](https://www.postgresql.org/docs/19/pgupgrade.html).
+Changing `PG_MAJOR` alone does not migrate data.
 
 ## Install
 
