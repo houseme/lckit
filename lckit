@@ -187,6 +187,13 @@ os_version_id() {
 os_codename() {
   local n
   n="$(awk -F= '/^VERSION_CODENAME=/{gsub(/"/,"",$2); print $2}' /etc/os-release 2>/dev/null || true)"
+  # Debian testing images can omit both version fields. Require an explicit
+  # Forky suite rather than treating every testing or sid image as Debian 14.
+  if [[ -z "$n" && "$(os_id)" == debian && -z "$(os_version_id)" ]] &&
+     grep -Eq '^(Suites:[[:space:]]+|deb[[:space:]]+([^ ]+[[:space:]]+)+)forky([[:space:]]|$)' \
+       /etc/apt/sources.list /etc/apt/sources.list.d/*.{list,sources} 2>/dev/null; then
+    n=forky
+  fi
   if [[ -z "${n}" ]] && have lsb_release; then
     n="$(lsb_release -sc 2>/dev/null || true)"
   fi
@@ -225,10 +232,11 @@ os_supported() {
   fi
   if [[ "${id}" == "debian" ]]; then
     local maj="${ver%%.*}"
-    [[ "${maj}" =~ ^(11|12|13)$ ]] && return 0
+    [[ "${maj}" =~ ^(11|12|13|14)$ ]] && return 0
+    [[ -z "${ver}" && "$(os_codename)" == forky ]] && return 0
   fi
   if [[ "${id}" == "ubuntu" ]]; then
-    [[ "${ver}" == "22.04" || "${ver}" == "24.04" ]] && return 0
+    case "${ver}" in 22.04|24.04|26.04|26.10) return 0 ;; esac
   fi
   return 1
 }
@@ -295,7 +303,7 @@ open_edge_ports() {
 }
 
 sys_prepare() {
-  os_supported || die "Unsupported OS. Need EL8-10 / Debian 11-13 / Ubuntu 22.04|24.04"
+  os_supported || die "Unsupported OS. Need EL8-10 / Debian 11-14 (including Forky) / Ubuntu 22.04, 24.04, 26.04 or 26.10"
   info "Host: $(os_pretty) ($(uname -m))"
   mirror_bootstrap_os
   if os_is_rhel; then
@@ -303,7 +311,8 @@ sys_prepare() {
     run "dnf makecache"
     pkg_install curl ca-certificates tar unzip git jq tree vim wget
   else
-    pkg_install curl ca-certificates tar unzip git jq tree vim wget gnupg lsb-release apt-transport-https
+    # Supported APT versions have native HTTPS support.
+    pkg_install curl ca-certificates tar unzip git jq tree vim wget gnupg lsb-release
   fi
   if [[ -s /etc/selinux/config ]] && grep -q '^SELINUX=enforcing' /etc/selinux/config; then
     sed -i 's/^SELINUX=.*/SELINUX=disabled/' /etc/selinux/config
@@ -584,7 +593,6 @@ web_install_caddy() {
     try "dnf copr enable -y @caddy/caddy"
     pkg_install caddy
   else
-    pkg_install debian-keyring debian-archive-keyring || true
     run "curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg"
     run "chmod a+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg"
     mkdir -p /etc/apt/sources.list.d
@@ -724,16 +732,16 @@ HTML
 
 web_reload() {
   # Prefer restart: robust when admin API is unavailable or config just changed.
-  try "systemctl restart caddy"
-  if ! systemctl is-active --quiet caddy 2>/dev/null; then
-    warnl "caddy is not active; check: journalctl -u caddy -n 50"
-  fi
+  run "cd / && runuser -u caddy -- caddy validate --config '${CADDY_MAIN}' --adapter caddyfile"
+  run "systemctl restart caddy"
+  systemctl is-active --quiet caddy || die "Caddy failed to start. Check journalctl -u caddy"
 }
 
 web_install_and_configure() {
   web_install_caddy
   web_write_main_config
   web_write_default_site
+  run "systemctl enable caddy"
   web_reload
 }
 
@@ -920,10 +928,11 @@ EOF
 db_install_postgresql() {
   local password="${1:-}"
   local major="${PG_MAJOR}"
+  local unit=postgresql
+  local -a client=(psql --cluster "${major}/main")
   if [[ -z "${password}" ]]; then
     password="$(secret_generate)"
   fi
-  secret_store "postgresql_postgres" "${password}"
 
   info "installing PostgreSQL ${major} via PGDG"
   if os_is_rhel; then
@@ -935,10 +944,9 @@ db_install_postgresql() {
     run "/usr/pgsql-${major}/bin/postgresql-${major}-setup initdb"
     conf_dir="/var/lib/pgsql/${major}/data"
     _db_tune_postgres "${conf_dir}"
-    run "systemctl enable --now postgresql-${major}"
-    sleep 2
-    try "sudo -u postgres psql -c \"ALTER USER postgres WITH PASSWORD '${password//\'/\\\'}';\""
-    db_mark_installed postgresql "major=${major} unit=postgresql-${major}"
+    unit="postgresql-${major}"
+    client=("/usr/pgsql-${major}/bin/psql")
+    run "systemctl enable --now ${unit}"
   else
     local codename pg
     codename="$(os_codename)"
@@ -953,16 +961,18 @@ db_install_postgresql() {
     run "DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql-${major} postgresql-client-${major}"
     # Cluster conf usually /etc/postgresql/<ver>/main
     local conf_dir="/etc/postgresql/${major}/main"
-    if [[ ! -d "${conf_dir}" ]]; then
-      conf_dir="$(find /etc/postgresql -maxdepth 2 -type d -name main 2>/dev/null | head -n1 || true)"
-    fi
-    [[ -n "${conf_dir}" ]] && _db_tune_postgres "${conf_dir}"
+    [[ -f "${conf_dir}/postgresql.conf" ]] || die "PostgreSQL ${major}/main was not initialized"
+    _db_tune_postgres "${conf_dir}"
     run "systemctl enable --now postgresql"
-    sleep 2
-    try "sudo -u postgres psql -c \"ALTER USER postgres WITH PASSWORD '${password//\'/\\\'}';\""
-    try "systemctl restart postgresql"
-    db_mark_installed postgresql "major=${major} unit=postgresql"
+    run "systemctl restart postgresql@${major}-main"
   fi
+  # Keep the password out of command arguments, installer logs and Actions output.
+  if ! printf '%s\n%s\n' "$password" "$password" |
+      runuser -u postgres -- setsid --wait "${client[@]}" -X -v ON_ERROR_STOP=1 -c '\password postgres'; then
+    die "Could not set the PostgreSQL administrator password"
+  fi
+  secret_store "postgresql_postgres" "${password}"
+  db_mark_installed postgresql "major=${major} unit=${unit}"
   info "PostgreSQL ${major} ready on localhost (password stored in ${LCKIT_STATE}/secrets/postgresql_postgres)"
 }
 
@@ -2262,7 +2272,7 @@ _ask_secret() {
   local label="$1"
   local val
   read -r -s -p "${label} (default: ${DB_DEFAULT_PASS}): " val || true
-  echo
+  echo >&2
   echo "${val:-${DB_DEFAULT_PASS}}"
 }
 

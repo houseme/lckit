@@ -29,11 +29,25 @@ English: [README.md](README.md) · 文档：[docs/zh/README.md](docs/zh/README.m
 
 ## 支持系统
 
-- Enterprise Linux 8 / 9 / 10  
-- Debian 11 / 12 / 13  
-- Ubuntu 22.04 / 24.04  
+| 系统 | 安装器接受的版本 | 包管理器 |
+| --- | --- | --- |
+| Enterprise Linux（RHEL、AlmaLinux、Rocky Linux、Oracle Linux、CentOS Stream） | 8、9、10 | DNF |
+| Debian | 11、12、13、14（[Forky](https://www.debian.org/releases/forky/)，测试版） | APT |
+| Ubuntu LTS | 22.04、24.04、26.04 | APT |
+| Ubuntu 非 LTS | 26.10 | APT |
 
-需要 root 与互联网。
+安装需要 root、Bash、systemd 以及可访问的软件源。可选组件的供应情况取决于发行版、架构和镜像源。
+PostgreSQL 默认安装 18。全新安装可在软件源支持时指定 `PG_MAJOR=19`，修改变量不会迁移已有数据库。
+
+### 安装验证
+
+[Verify installation](https://github.com/houseme/lckit/actions/workflows/install.yml)
+在推送到 `main` 和提交 PR 时自动运行。在 **Run workflow** 中可以选择单个镜像、
+`latest`（Ubuntu 26.04、26.10，Debian 13、Forky 和 AlmaLinux 10）或 `all`（[全部镜像](scripts/install-matrix.sh)）。
+`postgres` 可选 `auto`、`skip`、`18` 或 `19`，自动模式按镜像选择数据库版本或跳过数据库。
+
+每个安装任务在独立的 amd64 systemd 容器中运行 `lckit setup` 并通过 HTTP 检查 Caddy 默认站点。
+数据库任务还会核对密码认证、大版本和重启后的数据。EL 系列以 AlmaLinux 为代表，暂不验证 PHP 和 MariaDB。
 
 ## 安装
 

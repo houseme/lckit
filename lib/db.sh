@@ -183,10 +183,11 @@ EOF
 db_install_postgresql() {
   local password="${1:-}"
   local major="${PG_MAJOR}"
+  local unit=postgresql
+  local -a client=(psql --cluster "${major}/main")
   if [[ -z "${password}" ]]; then
     password="$(secret_generate)"
   fi
-  secret_store "postgresql_postgres" "${password}"
 
   info "installing PostgreSQL ${major} via PGDG"
   if os_is_rhel; then
@@ -198,10 +199,9 @@ db_install_postgresql() {
     run "/usr/pgsql-${major}/bin/postgresql-${major}-setup initdb"
     conf_dir="/var/lib/pgsql/${major}/data"
     _db_tune_postgres "${conf_dir}"
-    run "systemctl enable --now postgresql-${major}"
-    sleep 2
-    try "sudo -u postgres psql -c \"ALTER USER postgres WITH PASSWORD '${password//\'/\\\'}';\""
-    db_mark_installed postgresql "major=${major} unit=postgresql-${major}"
+    unit="postgresql-${major}"
+    client=("/usr/pgsql-${major}/bin/psql")
+    run "systemctl enable --now ${unit}"
   else
     local codename pg
     codename="$(os_codename)"
@@ -216,16 +216,18 @@ db_install_postgresql() {
     run "DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql-${major} postgresql-client-${major}"
     # Cluster conf usually /etc/postgresql/<ver>/main
     local conf_dir="/etc/postgresql/${major}/main"
-    if [[ ! -d "${conf_dir}" ]]; then
-      conf_dir="$(find /etc/postgresql -maxdepth 2 -type d -name main 2>/dev/null | head -n1 || true)"
-    fi
-    [[ -n "${conf_dir}" ]] && _db_tune_postgres "${conf_dir}"
+    [[ -f "${conf_dir}/postgresql.conf" ]] || die "PostgreSQL ${major}/main was not initialized"
+    _db_tune_postgres "${conf_dir}"
     run "systemctl enable --now postgresql"
-    sleep 2
-    try "sudo -u postgres psql -c \"ALTER USER postgres WITH PASSWORD '${password//\'/\\\'}';\""
-    try "systemctl restart postgresql"
-    db_mark_installed postgresql "major=${major} unit=postgresql"
+    run "systemctl restart postgresql@${major}-main"
   fi
+  # Keep the password out of command arguments, installer logs and Actions output.
+  if ! printf '%s\n%s\n' "$password" "$password" |
+      runuser -u postgres -- setsid --wait "${client[@]}" -X -v ON_ERROR_STOP=1 -c '\password postgres'; then
+    die "Could not set the PostgreSQL administrator password"
+  fi
+  secret_store "postgresql_postgres" "${password}"
+  db_mark_installed postgresql "major=${major} unit=${unit}"
   info "PostgreSQL ${major} ready on localhost (password stored in ${LCKIT_STATE}/secrets/postgresql_postgres)"
 }
 

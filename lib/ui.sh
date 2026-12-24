@@ -65,7 +65,7 @@ _ask_secret() {
   local label="$1"
   local val
   read -r -s -p "${label} (default: ${DB_DEFAULT_PASS}): " val || true
-  echo
+  echo >&2
   echo "${val:-${DB_DEFAULT_PASS}}"
 }
 

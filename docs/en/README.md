@@ -17,7 +17,7 @@ LCKit is a modular Bash toolkit:
 - **China public mirrors** (TUNA / Aliyun / USTC)
 - CLI: `lckit` (installed to `/usr/local/bin/lckit`)
 
-Supported OS: Enterprise Linux 8–10, Debian 11–13, Ubuntu 22.04 / 24.04 (root + internet).
+See [supported systems and installation checks](../../README.md#supported-systems) for the current release matrix.
 
 ---
 

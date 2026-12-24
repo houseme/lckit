@@ -1,0 +1,18 @@
+ARG IMAGE
+FROM ${IMAGE}
+
+# Supply a bootable base. The installer must provision Caddy and the database.
+RUN if command -v apt-get >/dev/null; then \
+      export DEBIAN_FRONTEND=noninteractive; \
+      echo 'Acquire::Retries "3";' >/etc/apt/apt.conf.d/80-retries; \
+      apt-get update && apt-get install -y --no-install-recommends \
+        systemd systemd-sysv dbus procps util-linux diffutils ca-certificates && \
+        rm -f /usr/sbin/policy-rc.d; \
+    else \
+      dnf install -y --allowerasing systemd dbus procps-ng util-linux \
+        curl ca-certificates diffutils dnf-plugins-core; \
+    fi
+WORKDIR /opt/lckit
+COPY lckit ./
+COPY share/ ./share/
+COPY scripts/test-install.sh ./scripts/

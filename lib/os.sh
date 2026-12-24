@@ -13,6 +13,13 @@ os_version_id() {
 os_codename() {
   local n
   n="$(awk -F= '/^VERSION_CODENAME=/{gsub(/"/,"",$2); print $2}' /etc/os-release 2>/dev/null || true)"
+  # Debian testing images can omit both version fields. Require an explicit
+  # Forky suite rather than treating every testing or sid image as Debian 14.
+  if [[ -z "$n" && "$(os_id)" == debian && -z "$(os_version_id)" ]] &&
+     grep -Eq '^(Suites:[[:space:]]+|deb[[:space:]]+([^ ]+[[:space:]]+)+)forky([[:space:]]|$)' \
+       /etc/apt/sources.list /etc/apt/sources.list.d/*.{list,sources} 2>/dev/null; then
+    n=forky
+  fi
   if [[ -z "${n}" ]] && have lsb_release; then
     n="$(lsb_release -sc 2>/dev/null || true)"
   fi
@@ -51,10 +58,11 @@ os_supported() {
   fi
   if [[ "${id}" == "debian" ]]; then
     local maj="${ver%%.*}"
-    [[ "${maj}" =~ ^(11|12|13)$ ]] && return 0
+    [[ "${maj}" =~ ^(11|12|13|14)$ ]] && return 0
+    [[ -z "${ver}" && "$(os_codename)" == forky ]] && return 0
   fi
   if [[ "${id}" == "ubuntu" ]]; then
-    [[ "${ver}" == "22.04" || "${ver}" == "24.04" ]] && return 0
+    case "${ver}" in 22.04|24.04|26.04|26.10) return 0 ;; esac
   fi
   return 1
 }
@@ -121,7 +129,7 @@ open_edge_ports() {
 }
 
 sys_prepare() {
-  os_supported || die "Unsupported OS. Need EL8-10 / Debian 11-13 / Ubuntu 22.04|24.04"
+  os_supported || die "Unsupported OS. Need EL8-10 / Debian 11-14 (including Forky) / Ubuntu 22.04, 24.04, 26.04 or 26.10"
   info "Host: $(os_pretty) ($(uname -m))"
   mirror_bootstrap_os
   if os_is_rhel; then
@@ -129,7 +137,8 @@ sys_prepare() {
     run "dnf makecache"
     pkg_install curl ca-certificates tar unzip git jq tree vim wget
   else
-    pkg_install curl ca-certificates tar unzip git jq tree vim wget gnupg lsb-release apt-transport-https
+    # Supported APT versions have native HTTPS support.
+    pkg_install curl ca-certificates tar unzip git jq tree vim wget gnupg lsb-release
   fi
   if [[ -s /etc/selinux/config ]] && grep -q '^SELINUX=enforcing' /etc/selinux/config; then
     sed -i 's/^SELINUX=.*/SELINUX=disabled/' /etc/selinux/config

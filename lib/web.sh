@@ -8,7 +8,6 @@ web_install_caddy() {
     try "dnf copr enable -y @caddy/caddy"
     pkg_install caddy
   else
-    pkg_install debian-keyring debian-archive-keyring || true
     run "curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg"
     run "chmod a+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg"
     mkdir -p /etc/apt/sources.list.d
@@ -148,15 +147,15 @@ HTML
 
 web_reload() {
   # Prefer restart: robust when admin API is unavailable or config just changed.
-  try "systemctl restart caddy"
-  if ! systemctl is-active --quiet caddy 2>/dev/null; then
-    warnl "caddy is not active; check: journalctl -u caddy -n 50"
-  fi
+  run "cd / && runuser -u caddy -- caddy validate --config '${CADDY_MAIN}' --adapter caddyfile"
+  run "systemctl restart caddy"
+  systemctl is-active --quiet caddy || die "Caddy failed to start. Check journalctl -u caddy"
 }
 
 web_install_and_configure() {
   web_install_caddy
   web_write_main_config
   web_write_default_site
+  run "systemctl enable caddy"
   web_reload
 }

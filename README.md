@@ -36,8 +36,9 @@ Run it as root on a host with Bash, systemd and network access to the package re
 | Linux distribution | Versions accepted by setup | Package manager |
 | --- | --- | --- |
 | Enterprise Linux (RHEL, AlmaLinux, Rocky Linux, Oracle Linux, CentOS Stream) | 8, 9, 10 | DNF |
-| Debian | 11, 12, 13 | APT |
-| Ubuntu LTS | 22.04, 24.04 | APT |
+| Debian | 11, 12, 13, 14 ([Forky](https://www.debian.org/releases/forky/), testing) | APT |
+| Ubuntu LTS | 22.04, 24.04, 26.04 | APT |
+| Ubuntu interim | 26.10 | APT |
 
 Package availability depends on the distribution, CPU architecture and selected
 [mirror](docs/en/mirror.md). Check the upstream repository for each optional component.
@@ -47,6 +48,20 @@ the PostgreSQL repository provides version 19 for your platform. PostgreSQL 19
 was verified on Debian 13 (amd64). To migrate an existing cluster, follow the
 [PostgreSQL major upgrade guide](https://www.postgresql.org/docs/19/pgupgrade.html).
 Changing `PG_MAJOR` alone does not migrate data.
+
+### Installation checks
+
+[Verify installation](https://github.com/houseme/lckit/actions/workflows/install.yml)
+runs on pushes to `main` and on pull requests. Each job boots a disposable amd64
+systemd container, runs `lckit setup` and checks the default Caddy site over HTTP.
+Database jobs also verify password authentication, the requested PostgreSQL major
+and a write that survives a service restart.
+
+Use **Run workflow** to select one image, `latest` (Ubuntu 26.04 and 26.10,
+Debian 13 and Forky, AlmaLinux 10) or `all` (the full [image matrix](scripts/install-matrix.sh)).
+The `postgres` input accepts `auto`, `skip`, `18` or `19`. Auto skips PostgreSQL
+on older or EL images without a selected package combination. AlmaLinux represents
+the EL family. The checks do not cover PHP or MariaDB.
 
 ## Install
 

@@ -1,0 +1,93 @@
+name: Verify installation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: Linux image or test suite
+        type: choice
+        default: latest
+        options:
+          - latest
+          - all
+          - ubuntu:26.10
+          - ubuntu:26.04
+          - ubuntu:24.04
+          - ubuntu:22.04
+          - debian:forky
+          - debian:13
+          - debian:12
+          - debian:11
+          - almalinux:10
+          - almalinux:9
+          - almalinux:8
+      postgres:
+        description: PostgreSQL major (auto uses the tested combinations)
+        type: choice
+        default: auto
+        options: [auto, skip, '18', '19']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.event_name }}-${{ github.ref }}-${{ inputs.system }}-${{ inputs.postgres }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check sources and the distributed installer
+        run: |
+          for file in lckit lib/*.sh scripts/*.sh; do bash -n "$file"; done
+          shellcheck -s bash -S error lckit lib/*.sh scripts/*.sh
+          bash scripts/build-single.sh
+          git diff --exit-code -- lckit
+          bash scripts/test-os.sh
+          bash scripts/test-versions.sh
+      - name: Select installation jobs
+        id: plan
+        env:
+          SYSTEM: ${{ inputs.system || 'latest' }}
+          POSTGRES: ${{ inputs.postgres || 'auto' }}
+        run: |
+          matrix=$(bash scripts/install-matrix.sh "$SYSTEM" "$POSTGRES")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  install:
+    needs: checks
+    name: ${{ matrix.image }} / PostgreSQL ${{ matrix.postgres }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.checks.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Boot systemd and install LCKit
+        env:
+          IMAGE: ${{ matrix.image }}
+          POSTGRES: ${{ matrix.postgres }}
+        run: |
+          if ! command -v podman >/dev/null; then
+            sudo apt-get update -q
+            sudo apt-get install -y podman
+          fi
+          sudo podman build --pull=always --build-arg "IMAGE=docker.io/library/$IMAGE" \
+            -f scripts/Containerfile.install -t localhost/lckit-test .
+          sudo podman run -d --name lckit-test --systemd=always --cap-add=SYS_ADMIN \
+            localhost/lckit-test /sbin/init
+          trap 'sudo podman rm -f lckit-test' EXIT
+          sudo podman exec lckit-test bash /opt/lckit/scripts/test-install.sh "$IMAGE" "$POSTGRES"
